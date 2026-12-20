@@ -1,0 +1,436 @@
+{
+  "info": {
+    "_postman_id": "25781026-laundry-uap-pmi-1326",
+    "name": "Laundry UAP - PMI 1326 (NPM 25781026)",
+    "description": "Koleksi Postman v2.1 untuk pengujian seluruh endpoint REST API Laundry Internal UAP PMI 1326 (Studi Kasus 2). Gunakan cookie session otomatis Postman agar sesi login dari /auth_login.php terbawa ke request berikutnya.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost/UAP%20API%20-%20PMI%201326/api",
+      "type": "string"
+    },
+    {
+      "key": "pelanggan_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "pesanan_id",
+      "value": "1",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Login Petugas",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Login berhasil sebagai petugas1', function () {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json.success).to.eql(true);",
+              "    pm.expect(json.petugas.username).to.eql('petugas1');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"petugas1\",\n  \"password\": \"petugas123\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/auth_login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "auth_login.php"
+          ]
+        },
+        "description": "Login petugas internal (petugas1 / petugas123) untuk membuat sesi PHP."
+      },
+      "response": []
+    },
+    {
+      "name": "2. Cek Sesi Autentikasi",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Sesi petugas aktif', function () {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json.success).to.eql(true);",
+              "    pm.expect(json.authenticated).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/auth_check.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "auth_check.php"
+          ]
+        },
+        "description": "Memverifikasi sesi petugas yang sedang login (mengembalikan 401 jika belum login)."
+      },
+      "response": []
+    },
+    {
+      "name": "3. Tambah Pelanggan Baru",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 201 Created (atau 409 jika no_hp sudah ada)', function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([201, 409]);",
+              "});",
+              "const json = pm.response.json();",
+              "if (pm.response.code === 201 && json.id) {",
+              "    pm.collectionVariables.set('pelanggan_id', String(json.id));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nama\": \"Dewi Kartika\",\n  \"no_hp\": \"081234567890\",\n  \"alamat\": \"Jl. Melati No. 12, Bandar Lampung\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/pelanggan.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "pelanggan.php"
+          ]
+        },
+        "description": "Menambah data pelanggan baru (no_hp bersifat UNIQUE; mengembalikan 409 jika nomor HP sudah terdaftar)."
+      },
+      "response": []
+    },
+    {
+      "name": "4. Cari Pelanggan",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Mengembalikan daftar pelanggan', function () {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json.success).to.eql(true);",
+              "    pm.expect(json.data).to.be.an('array');",
+              "    if (json.data.length > 0 && !pm.collectionVariables.get('pelanggan_id')) {",
+              "        pm.collectionVariables.set('pelanggan_id', String(json.data[0].id));",
+              "    }",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/pelanggan.php?q=Dewi",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "pelanggan.php"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "Dewi",
+              "description": "Kata kunci nama atau no_hp pelanggan (kosongkan untuk menampilkan semua)"
+            }
+          ]
+        },
+        "description": "Mencari pelanggan berdasarkan nama atau nomor HP."
+      },
+      "response": []
+    },
+    {
+      "name": "5. Buat Pesanan Baru",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 201 Created', function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "const json = pm.response.json();",
+              "if (json.id) {",
+              "    pm.collectionVariables.set('pesanan_id', String(json.id));",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"pelanggan_id\": {{pelanggan_id}},\n  \"berat_kg\": 3.5,\n  \"paket\": \"kilat\",\n  \"catatan\": \"Kemeja putih kena kopi dan ada batik baru\",\n  \"kategori_ai\": \"noda\",\n  \"saran_ai\": \"Pisahkan batik baru dan tangani noda kopi dengan lembut; hasil bergantung pada bahan kain.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/pesanan.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "pesanan.php"
+          ]
+        },
+        "description": "Membuat pesanan cucian baru (berat_kg > 0, paket reguler|kilat, kategori_ai biasa|noda|rawan_luntur)."
+      },
+      "response": []
+    },
+    {
+      "name": "6. Cek Antrean Aktif",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Antrean aktif hanya berisi selain diambil & batal', function () {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json.success).to.eql(true);",
+              "    pm.expect(json.data).to.be.an('array');",
+              "    json.data.forEach(function (item) {",
+              "        pm.expect(['diambil', 'batal']).to.not.include(item.status);",
+              "    });",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/antrean.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "antrean.php"
+          ]
+        },
+        "description": "Menampilkan antrean kerja aktif (kecuali status diambil & batal), urutan paket kilat paling atas lalu created_at ASC."
+      },
+      "response": []
+    },
+    {
+      "name": "7. Ubah Status Pesanan",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Status pesanan diperbarui ke dicuci', function () {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json.success).to.eql(true);",
+              "    pm.expect(json.data.status).to.eql('dicuci');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": {{pesanan_id}},\n  \"status\": \"dicuci\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/pesanan.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "pesanan.php"
+          ]
+        },
+        "description": "Mengubah status pesanan (diterima|dicuci|disetrika|siap|diambil|batal) atau override kategori_ai."
+      },
+      "response": []
+    },
+    {
+      "name": "8. Analisis AI OmniRoute / Fallback",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Respons AI sukses (200) atau fallback aman (502/503)', function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([200, 502, 503]);",
+              "});",
+              "pm.test('Format JSON sesuai kontrak AI / fallback', function () {",
+              "    const json = pm.response.json();",
+              "    if (pm.response.code === 200) {",
+              "        pm.expect(json.success).to.eql(true);",
+              "        pm.expect(json.fallback).to.eql(false);",
+              "        pm.expect(['biasa', 'noda', 'rawan_luntur']).to.include(json.kategori_ai);",
+              "    } else {",
+              "        pm.expect(json.fallback).to.eql(true);",
+              "    }",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"catatan\": \"Kemeja putih kena kopi dan ada batik baru yang rawan luntur\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/ai_analisis.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "ai_analisis.php"
+          ]
+        },
+        "description": "Menganalisis catatan cucian via OmniRoute di backend (tanpa API key di client). Jika config/secret.php belum diisi atau AI gagal/timeout, mengembalikan fallback: true."
+      },
+      "response": []
+    },
+    {
+      "name": "9. Logout Petugas",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Logout berhasil', function () {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json.success).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/auth_login.php",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "auth_login.php"
+          ]
+        },
+        "description": "Mengakhiri sesi login petugas."
+      },
+      "response": []
+    }
+  ]
+}
