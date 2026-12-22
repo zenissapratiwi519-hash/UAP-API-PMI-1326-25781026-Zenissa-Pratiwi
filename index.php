@@ -5,7 +5,7 @@ declare(strict_types=1);
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Laundry Internal — UAP PMI 1326</title>
+  <title>Laundry Internal</title>
   <style>
     :root {
       --navy-950: #0a1d37;
@@ -96,10 +96,10 @@ declare(strict_types=1);
 
     .brand h1 {
       margin: 0;
-      font-size: 17.5px;
+      font-size: 24px;
       font-weight: 800;
-      letter-spacing: -0.015em;
-      line-height: 1.2;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
     }
 
     .brand-sub {
@@ -954,6 +954,7 @@ declare(strict_types=1);
       .form-grid-2 { grid-template-columns: 1fr; }
       .pelanggan-item { flex-direction: column; align-items: flex-start; }
       .topbar-inner { padding: 12px 14px; }
+      .brand h1 { font-size: 20px; }
       .toast-container { right: 12px; top: 68px; }
       .modal-footer { flex-direction: column-reverse; }
       .modal-footer button { width: 100%; }
@@ -978,7 +979,7 @@ declare(strict_types=1);
           </svg>
         </div>
         <div>
-          <h1>Laundry Internal — UAP PMI 1326</h1>
+          <h1>Laundry Internal</h1>
           <div class="brand-sub">Studi Kasus 2 · Operasional Internal 4 Petugas</div>
         </div>
       </div>
@@ -1989,6 +1990,9 @@ declare(strict_types=1);
           res.success ? 'success' : 'error'
         );
         await muatAntrean();
+        if (activeRiwayatPelangganId) {
+          await muatRiwayatPelanggan(activeRiwayatPelangganId);
+        }
       }
     });
 

@@ -173,7 +173,7 @@
               "    const json = pm.response.json();",
               "    pm.expect(json.success).to.eql(true);",
               "    pm.expect(json.data).to.be.an('array');",
-              "    if (json.data.length > 0 && !pm.collectionVariables.get('pelanggan_id')) {",
+              "    if (json.data.length > 0) {",
               "        pm.collectionVariables.set('pelanggan_id', String(json.data[0].id));",
               "    }",
               "});"

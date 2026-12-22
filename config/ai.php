@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/env.php';
+
 function omni_config(): array
 {
     $secretPath = __DIR__ . '/secret.php';
@@ -12,13 +14,18 @@ function omni_config(): array
         }
     }
 
-    $apiKey = trim((string)($secret['OMNI_API_KEY'] ?? ''));
-    $model = trim((string)($secret['OMNI_MODEL'] ?? ''));
+    $envKey = getenv('OMNI_API_KEY');
+    $envModel = getenv('OMNI_MODEL');
+
+    $apiKey = trim((string)($envKey !== false ? $envKey : ($secret['OMNI_API_KEY'] ?? '')));
+    $model = trim((string)($envModel !== false ? $envModel : ($secret['OMNI_MODEL'] ?? '')));
 
     // Anggap nilai placeholder sebagai belum dikonfigurasi
     $placeholders = [
         'ISI_API_KEY_OMNIROUTE_DI_SINI',
         'ISI_NAMA_MODEL_DI_SINI',
+        'API_KEY_DARI_RUANG_UJIAN',
+        'NAMA_MODEL_DARI_RUANG_UJIAN',
         'API_KEY_ANDA',
         'nama-model',
         'model-anda',

@@ -119,7 +119,8 @@ $body = json_decode((string)$response, true);
 $content = (string)($body['choices'][0]['message']['content'] ?? '');
 $result = extract_json_object($content);
 
-$kategori = is_array($result) ? trim((string)($result['kategori_ai'] ?? '')) : '';
+$kategoriRaw = is_array($result) ? trim((string)($result['kategori_ai'] ?? '')) : '';
+$kategori = strtolower(preg_replace('/[\s-]+/', '_', $kategoriRaw) ?? $kategoriRaw);
 $saran = is_array($result) ? sanitize_saran((string)($result['saran_ai'] ?? '')) : '';
 
 if (!in_array($kategori, ['biasa', 'noda', 'rawan_luntur'], true) || $saran === '') {

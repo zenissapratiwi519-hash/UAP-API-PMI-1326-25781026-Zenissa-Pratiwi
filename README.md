@@ -49,9 +49,9 @@ Sesuai keputusan akhir pemilik laundry pada rekaman:
 ## 2. Susunan Folder
 
 - `database/schema.sql` — Pembuatan database `laundry_uap`, tabel `users`, `pelanggan`, `pesanan`, constraint, index, dan seed 4 akun petugas.
+- `config/env.php` — Loader berkas `.env` untuk konfigurasi database dan OmniRoute.
 - `config/db.php` — Session PHP, koneksi MySQL PDO, helper `json_response()` dan `json_input()`.
-- `config/ai.php` — Pembaca konfigurasi OmniRoute dari `config/secret.php`.
-- `config/secret.example.php` — Contoh berkas rahasia (tanpa API key asli).
+- `config/ai.php` — Pembaca konfigurasi OmniRoute dari `.env` (dengan fallback `config/secret.php`).
 - `api/auth_check.php` — Guard session petugas (`require_auth()`).
 - `api/auth_login.php` — Login (`POST`), cek sesi (`GET`), dan logout (`DELETE`).
 - `api/pelanggan.php` — Cari/daftar pelanggan (`GET`), detail + riwayat (`GET ?id=`), tambah pelanggan (`POST`).
@@ -82,18 +82,21 @@ mysql -u root < "C:\laragon\www\UAP API - PMI 1326\database\schema.sql"
 
 Database default menggunakan host `127.0.0.1`, port `3306`, database `laundry_uap`, user `root`, password kosong (dapat diubah lewat environment variable `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`).
 
-### Konfigurasi OmniRoute (Server-side Only)
-Salin `config/secret.example.php` menjadi `config/secret.php`, lalu isi dengan API key dan model yang diberikan di ruang ujian:
+### Konfigurasi `.env` & OmniRoute (Server-side Only)
+Buat berkas `.env` di folder utama proyek, lalu isi konfigurasi database serta API key dan model yang diberikan di ruang ujian:
 
-```php
-<?php
-return [
-    'OMNI_API_KEY' => 'API_KEY_DARI_RUANG_UJIAN',
-    'OMNI_MODEL' => 'NAMA_MODEL_DARI_RUANG_UJIAN',
-];
+```env
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=laundry_uap
+DB_USERNAME=root
+DB_PASSWORD=
+
+OMNI_API_KEY=API_KEY_DARI_RUANG_UJIAN
+OMNI_MODEL=NAMA_MODEL_DARI_RUANG_UJIAN
 ```
 
-`config/secret.php` sudah tercatat di `.gitignore` sehingga tidak ikut dikumpulkan. Jika `config/secret.php` belum dibuat atau layanan AI bermasalah, endpoint `/api/ai_analisis.php` otomatis mengembalikan `fallback: true` agar petugas tetap dapat mengisi kategori manual.
+`.env` (dan `config/secret.php`) sudah tercatat di `.gitignore` sehingga tidak ikut dikumpulkan. Jika `.env` belum dibuat atau layanan AI bermasalah, endpoint `/api/ai_analisis.php` otomatis mengembalikan `fallback: true` agar petugas tetap dapat mengisi kategori manual.
 
 ### Akun 4 Petugas Internal
 Password seluruh akun: **`petugas123`** (tersimpan sebagai bcrypt `password_hash` di tabel `users`).
@@ -114,16 +117,17 @@ Semua endpoint memakai format JSON. Seluruh endpoint selain `auth_login.php` mew
 | No | Metode | Path | Fungsi | Contoh Request | Contoh Response |
 |---|---|---|---|---|---|
 | 1 | `POST` | `/api/auth_login.php` | Login petugas internal | `{"username":"petugas1","password":"petugas123"}` | `200`: `{"success":true,"petugas":{"id":1,"username":"petugas1","nama":"Petugas Satu"}}` |
-| 2 | `GET` | `/api/auth_login.php` | Cek status login sesi aktif | — | `200`: `{"success":true,"authenticated":true,"petugas":{"id":1,"username":"petugas1","nama":"Petugas Satu"}}` |
-| 3 | `DELETE` | `/api/auth_login.php` | Logout petugas | — | `200`: `{"success":true,"message":"Logout berhasil"}` |
-| 4 | `GET` | `/api/pelanggan.php?q=dewi` | Cari pelanggan berdasarkan nama atau no HP | — | `200`: `{"success":true,"data":[{"id":1,"nama":"Dewi","no_hp":"08123456789","alamat":"Jl. Melati No. 5","created_at":"2026-12-20 10:00:00"}]}` |
-| 5 | `GET` | `/api/pelanggan.php?id=1` | Detail pelanggan beserta riwayat pesanan | — | `200`: `{"success":true,"pelanggan":{"id":1,"nama":"Dewi","no_hp":"08123456789","alamat":"Jl. Melati No. 5","created_at":"2026-12-20 10:00:00"},"riwayat":[{"id":3,"created_at":"2026-12-20 10:15:00","paket":"kilat","status":"dicuci","berat_kg":"3.50","catatan":"Kemeja kena kopi","kategori_ai":"noda","saran_ai":"..."}]}` |
-| 6 | `POST` | `/api/pelanggan.php` | Tambah pelanggan baru (`409` jika `no_hp` duplikat) | `{"nama":"Dewi","no_hp":"08123456789","alamat":"Jl. Melati No. 5"}` | `201`: `{"success":true,"id":1,"data":{"id":1,"nama":"Dewi","no_hp":"08123456789","alamat":"Jl. Melati No. 5","created_at":"2026-12-20 10:00:00"}}` |
-| 7 | `GET` | `/api/pesanan.php` | Daftar seluruh pesanan (atau `?id=1` untuk detail) | — | `200`: `{"success":true,"data":[{"id":3,"pelanggan_id":1,"pelanggan_nama":"Dewi","no_hp":"08123456789","alamat":"Jl. Melati No. 5","berat_kg":"3.50","paket":"kilat","catatan":"Kemeja kena kopi","kategori_ai":"noda","saran_ai":"...","status":"diterima","created_at":"2026-12-20 10:15:00"}]}` |
-| 8 | `POST` | `/api/pesanan.php` | Buat pesanan baru (`berat_kg > 0`) | `{"pelanggan_id":1,"berat_kg":3.5,"paket":"kilat","catatan":"Kemeja putih kena kopi","kategori_ai":"noda","saran_ai":"Rendam terpisah dengan pembersih noda; hasil tergantung jenis kain."}` | `201`: `{"success":true,"id":3,"data":{"id":3,"pelanggan_id":1,"pelanggan_nama":"Dewi","no_hp":"08123456789","alamat":"Jl. Melati No. 5","berat_kg":"3.50","paket":"kilat","catatan":"Kemeja putih kena kopi","kategori_ai":"noda","saran_ai":"...","status":"diterima","created_at":"2026-12-20 10:15:00"}}` |
-| 9 | `PATCH` | `/api/pesanan.php` | Ubah status dan/atau override kategori pesanan | `{"id":3,"status":"dicuci"}` atau `{"id":3,"kategori_ai":"rawan_luntur"}` | `200`: `{"success":true,"data":{"id":3,"status":"dicuci","kategori_ai":"rawan_luntur",...}}` |
-| 10 | `GET` | `/api/antrean.php` | Antrean kerja aktif (`status` bukan `diambil`/`batal`, `kilat` paling atas lalu `created_at ASC`) | — | `200`: `{"success":true,"data":[{"id":3,"pelanggan_nama":"Dewi","paket":"kilat","status":"dicuci","created_at":"2026-12-20 10:15:00",...}]}` |
-| 11 | `POST` | `/api/ai_analisis.php` | Klasifikasi catatan & saran penanganan via OmniRoute | `{"catatan":"Kemeja putih kena kopi dan batik baru luntur"}` | **Sukses (`200`):** `{"success":true,"fallback":false,"kategori_ai":"rawan_luntur","saran_ai":"Pisahkan batik baru saat mencuci dan tangani noda kopi dengan hati-hati; hasil penghilangan noda bergantung pada bahan kain.","pesan":"Hasil AI siap diperiksa. Petugas tetap dapat mengubah kategori sebelum menyimpan pesanan."}` |
+| 2 | `GET` | `/api/auth_login.php` | Cek status login sesi aktif (`authenticated: true/false`) | — | `200`: `{"success":true,"authenticated":true,"petugas":{"id":1,"username":"petugas1","nama":"Petugas Satu"}}` |
+| 3 | `GET` | `/api/auth_check.php` | Verifikasi sesi login wajib aktif (`401` jika belum login) | — | `200`: `{"success":true,"authenticated":true,"petugas":{"id":1,"username":"petugas1","nama":"Petugas Satu"}}` |
+| 4 | `DELETE` | `/api/auth_login.php` | Logout petugas | — | `200`: `{"success":true,"message":"Logout berhasil"}` |
+| 5 | `GET` | `/api/pelanggan.php?q=dewi` | Cari pelanggan berdasarkan nama atau no HP | — | `200`: `{"success":true,"data":[{"id":1,"nama":"Dewi","no_hp":"08123456789","alamat":"Jl. Melati No. 5","created_at":"2026-12-20 10:00:00"}]}` |
+| 6 | `GET` | `/api/pelanggan.php?id=1` | Detail pelanggan beserta riwayat pesanan | — | `200`: `{"success":true,"pelanggan":{"id":1,"nama":"Dewi","no_hp":"08123456789","alamat":"Jl. Melati No. 5","created_at":"2026-12-20 10:00:00"},"riwayat":[{"id":3,"created_at":"2026-12-20 10:15:00","paket":"kilat","status":"dicuci","berat_kg":"3.50","catatan":"Kemeja kena kopi","kategori_ai":"noda","saran_ai":"..."}]}` |
+| 7 | `POST` | `/api/pelanggan.php` | Tambah pelanggan baru (`409` jika `no_hp` duplikat) | `{"nama":"Dewi","no_hp":"08123456789","alamat":"Jl. Melati No. 5"}` | `201`: `{"success":true,"id":1,"data":{"id":1,"nama":"Dewi","no_hp":"08123456789","alamat":"Jl. Melati No. 5","created_at":"2026-12-20 10:00:00"}}` |
+| 8 | `GET` | `/api/pesanan.php` | Daftar seluruh pesanan (atau `?id=1` untuk detail) | — | `200`: `{"success":true,"data":[{"id":3,"pelanggan_id":1,"pelanggan_nama":"Dewi","no_hp":"08123456789","alamat":"Jl. Melati No. 5","berat_kg":"3.50","paket":"kilat","catatan":"Kemeja kena kopi","kategori_ai":"noda","saran_ai":"...","status":"diterima","created_at":"2026-12-20 10:15:00"}]}` |
+| 9 | `POST` | `/api/pesanan.php` | Buat pesanan baru (`berat_kg > 0`) | `{"pelanggan_id":1,"berat_kg":3.5,"paket":"kilat","catatan":"Kemeja putih kena kopi","kategori_ai":"noda","saran_ai":"Rendam terpisah dengan pembersih noda; hasil tergantung jenis kain."}` | `201`: `{"success":true,"id":3,"data":{"id":3,"pelanggan_id":1,"pelanggan_nama":"Dewi","no_hp":"08123456789","alamat":"Jl. Melati No. 5","berat_kg":"3.50","paket":"kilat","catatan":"Kemeja putih kena kopi","kategori_ai":"noda","saran_ai":"...","status":"diterima","created_at":"2026-12-20 10:15:00"}}` |
+| 10 | `PATCH` | `/api/pesanan.php` | Ubah status dan/atau override kategori pesanan | `{"id":3,"status":"dicuci"}` atau `{"id":3,"kategori_ai":"rawan_luntur"}` | `200`: `{"success":true,"data":{"id":3,"status":"dicuci","kategori_ai":"rawan_luntur",...}}` |
+| 11 | `GET` | `/api/antrean.php` | Antrean kerja aktif (`status` bukan `diambil`/`batal`, `kilat` paling atas lalu `created_at ASC`) | — | `200`: `{"success":true,"data":[{"id":3,"pelanggan_nama":"Dewi","paket":"kilat","status":"dicuci","created_at":"2026-12-20 10:15:00",...}]}` |
+| 12 | `POST` | `/api/ai_analisis.php` | Klasifikasi catatan & saran penanganan via OmniRoute | `{"catatan":"Kemeja putih kena kopi dan batik baru luntur"}` | **Sukses (`200`):** `{"success":true,"fallback":false,"kategori_ai":"rawan_luntur","saran_ai":"Pisahkan batik baru saat mencuci dan tangani noda kopi dengan hati-hati; hasil penghilangan noda bergantung pada bahan kain.","pesan":"Hasil AI siap diperiksa. Petugas tetap dapat mengubah kategori sebelum menyimpan pesanan."}` |
 
 ### Contoh Respons Fallback AI (`503` / `502`)
 ```json

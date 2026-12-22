@@ -8,6 +8,22 @@ const ALLOWED_PAKET = ['reguler', 'kilat'];
 const ALLOWED_KATEGORI = ['biasa', 'noda', 'rawan_luntur'];
 const ALLOWED_STATUS = ['diterima', 'dicuci', 'disetrika', 'siap', 'diambil', 'batal'];
 
+function fetch_pesanan_by_id(PDO $pdo, int $id): ?array
+{
+    $stmt = $pdo->prepare(
+        'SELECT p.id, p.pelanggan_id, pl.nama AS pelanggan_nama, pl.no_hp, pl.alamat,
+                p.berat_kg, p.paket, p.catatan, p.kategori_ai, p.saran_ai, p.status, p.created_at
+         FROM pesanan p
+         JOIN pelanggan pl ON pl.id = p.pelanggan_id
+         WHERE p.id = ?
+         LIMIT 1'
+    );
+    $stmt->execute([$id]);
+    $row = $stmt->fetch();
+
+    return is_array($row) ? $row : null;
+}
+
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
 if ($method === 'GET') {
@@ -16,19 +32,12 @@ if ($method === 'GET') {
         if (!ctype_digit($idRaw) || (int)$idRaw <= 0) {
             json_response(['success' => false, 'error' => 'ID pesanan tidak valid'], 422);
         }
-        $stmt = $pdo->prepare(
-            'SELECT p.id, p.pelanggan_id, pl.nama AS pelanggan_nama, pl.no_hp, pl.alamat,
-                    p.berat_kg, p.paket, p.catatan, p.kategori_ai, p.saran_ai, p.status, p.created_at
-             FROM pesanan p
-             JOIN pelanggan pl ON pl.id = p.pelanggan_id
-             WHERE p.id = ?
-             LIMIT 1'
-        );
-        $stmt->execute([(int)$idRaw]);
-        $row = $stmt->fetch();
+
+        $row = fetch_pesanan_by_id($pdo, (int)$idRaw);
         if (!$row) {
             json_response(['success' => false, 'error' => 'Pesanan tidak ditemukan'], 404);
         }
+
         json_response(['success' => true, 'data' => $row]);
     }
 
@@ -56,8 +65,10 @@ if ($method === 'POST') {
     if ($pelangganId === false || (int)$pelangganId <= 0) {
         json_response(['success' => false, 'error' => 'pelanggan_id wajib berupa angka bulat positif'], 422);
     }
-    if ($berat === false || (float)$berat <= 0) {
-        json_response(['success' => false, 'error' => 'berat_kg wajib lebih besar dari 0'], 422);
+
+    $beratRounded = $berat !== false ? round((float)$berat, 2) : 0.0;
+    if ($berat === false || !is_finite((float)$berat) || $beratRounded < 0.01 || $beratRounded > 999999.99) {
+        json_response(['success' => false, 'error' => 'berat_kg wajib bernilai antara 0.01 sampai 999999.99'], 422);
     }
     if (!in_array($paket, ALLOWED_PAKET, true)) {
         json_response(['success' => false, 'error' => 'Paket harus reguler atau kilat'], 422);
@@ -75,35 +86,30 @@ if ($method === 'POST') {
         json_response(['success' => false, 'error' => 'Pelanggan tidak ditemukan'], 404);
     }
 
-    $stmt = $pdo->prepare(
-        'INSERT INTO pesanan (pelanggan_id, berat_kg, paket, catatan, kategori_ai, saran_ai, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?)'
-    );
-    $stmt->execute([
-        (int)$pelangganId,
-        round((float)$berat, 2),
-        $paket,
-        $catatan !== '' ? $catatan : null,
-        $kategori,
-        $saranAi !== '' ? $saranAi : null,
-        $status,
-    ]);
+    try {
+        $stmt = $pdo->prepare(
+            'INSERT INTO pesanan (pelanggan_id, berat_kg, paket, catatan, kategori_ai, saran_ai, status)
+             VALUES (?, ?, ?, ?, ?, ?, ?)'
+        );
+        $stmt->execute([
+            (int)$pelangganId,
+            $beratRounded,
+            $paket,
+            $catatan !== '' ? $catatan : null,
+            $kategori,
+            $saranAi !== '' ? $saranAi : null,
+            $status,
+        ]);
 
-    $newId = (int)$pdo->lastInsertId();
-    $fetch = $pdo->prepare(
-        'SELECT p.id, p.pelanggan_id, pl.nama AS pelanggan_nama, pl.no_hp, pl.alamat,
-                p.berat_kg, p.paket, p.catatan, p.kategori_ai, p.saran_ai, p.status, p.created_at
-         FROM pesanan p
-         JOIN pelanggan pl ON pl.id = p.pelanggan_id
-         WHERE p.id = ?'
-    );
-    $fetch->execute([$newId]);
-
-    json_response([
-        'success' => true,
-        'id' => $newId,
-        'data' => $fetch->fetch(),
-    ], 201);
+        $newId = (int)$pdo->lastInsertId();
+        json_response([
+            'success' => true,
+            'id' => $newId,
+            'data' => fetch_pesanan_by_id($pdo, $newId),
+        ], 201);
+    } catch (PDOException $e) {
+        json_response(['success' => false, 'error' => 'Gagal menyimpan data pesanan'], 500);
+    }
 }
 
 if ($method === 'PATCH') {
@@ -150,23 +156,18 @@ if ($method === 'PATCH') {
         json_response(['success' => false, 'error' => 'Minimal kirim status, kategori_ai, atau saran_ai'], 422);
     }
 
-    $params[] = (int)$id;
-    $stmt = $pdo->prepare('UPDATE pesanan SET ' . implode(', ', $fields) . ' WHERE id = ?');
-    $stmt->execute($params);
+    try {
+        $params[] = (int)$id;
+        $stmt = $pdo->prepare('UPDATE pesanan SET ' . implode(', ', $fields) . ' WHERE id = ?');
+        $stmt->execute($params);
 
-    $fetch = $pdo->prepare(
-        'SELECT p.id, p.pelanggan_id, pl.nama AS pelanggan_nama, pl.no_hp, pl.alamat,
-                p.berat_kg, p.paket, p.catatan, p.kategori_ai, p.saran_ai, p.status, p.created_at
-         FROM pesanan p
-         JOIN pelanggan pl ON pl.id = p.pelanggan_id
-         WHERE p.id = ?'
-    );
-    $fetch->execute([(int)$id]);
-
-    json_response([
-        'success' => true,
-        'data' => $fetch->fetch(),
-    ]);
+        json_response([
+            'success' => true,
+            'data' => fetch_pesanan_by_id($pdo, (int)$id),
+        ]);
+    } catch (PDOException $e) {
+        json_response(['success' => false, 'error' => 'Gagal memperbarui data pesanan'], 500);
+    }
 }
 
 json_response(['success' => false, 'error' => 'Metode tidak didukung'], 405);
